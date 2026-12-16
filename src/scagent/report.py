@@ -63,7 +63,7 @@ def model_metrics(run: dict[str, Any]) -> dict[str, Any]:
         "completion_tokens": completion_tokens,
         "avg_latency_s": round(mean(q.get("latency_s", 0) for q in attempted), 2) if attempted else None,
         "cost_usd": 0.0,
-        "cost_note": "Open-weight models served locally, no API charge. Token counts are given so cost can be estimated elsewhere.",
+        "cost_note": "Open-weight models served locally, no API charge. Token counts allow costing elsewhere.",
         "adversarial_total": len(run.get("adversarial", [])),
         "adversarial_attempted": len(adv),
         "adversarial_passed": sum(1 for a in adv if a.get("passed")),
