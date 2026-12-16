@@ -1,7 +1,8 @@
 name: Eval
 
-# Runs the agent against the question set and the adversarial set with models served
-# by GitHub Models, then commits the results back. Free tier, so the run is paced.
+# Runs the agent against the question set and the adversarial set with open-weight
+# models served by Ollama on the runner (CPU only), one job per model, then merges the
+# run files, rebuilds the report and commits the results.
 on:
   workflow_dispatch:
   push:
@@ -10,10 +11,10 @@ on:
       - "src/**"
       - "eval/**"
       - "configs/**"
+      - ".github/workflows/eval.yml"
 
 permissions:
   contents: write
-  models: read
 
 concurrency:
   group: eval
@@ -23,10 +24,18 @@ jobs:
   eval:
     if: github.actor != 'github-actions[bot]'
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - model: qwen2.5-coder:7b
+            slug: qwen2.5-coder_7b
+          - model: qwen2.5-coder:3b
+            slug: qwen2.5-coder_3b
     env:
-      LLM_BASE_URL: https://models.github.ai/inference
-      LLM_API_KEY: ${{ secrets.GITHUB_TOKEN }}
+      LLM_BASE_URL: http://localhost:11434/v1
+      OLLAMA_CONTEXT_LENGTH: "8192"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -34,23 +43,56 @@ jobs:
           python-version: "3.11"
           cache: pip
       - run: pip install -e .
+      - name: Start Ollama
+        run: |
+          curl -fsSL https://ollama.com/install.sh | sh
+          (ollama serve > ollama.log 2>&1 &)
+          for i in $(seq 1 30); do curl -sf http://localhost:11434/api/version && break; sleep 2; done
+      - name: Cache model weights
+        uses: actions/cache@v4
+        with:
+          path: ~/.ollama/models
+          key: ollama-${{ matrix.slug }}-v1
+      - run: ollama pull ${{ matrix.model }}
       - run: scagent build-db
       - name: Check the model endpoint answers
-        run: scagent ping
+        run: scagent ping --model ${{ matrix.model }}
       - name: Run the eval
-        id: eval
-        run: scagent eval
-      - name: Rebuild the report from whatever finished
-        if: always()
-        run: scagent report
+        run: scagent eval --model ${{ matrix.model }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: eval-results
-          path: results/
+          name: run-${{ matrix.slug }}
+          path: results/runs/${{ matrix.slug }}.json
+          if-no-files-found: ignore
+
+  report:
+    needs: eval
+    if: always() && needs.eval.result != 'skipped'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -e .
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: run-*
+          path: new-runs
+          merge-multiple: true
+      - name: Replace run files and rebuild the report
+        run: |
+          if ls new-runs/*.json > /dev/null 2>&1; then
+            rm -rf results/runs
+            mkdir -p results/runs
+            cp new-runs/*.json results/runs/
+            scagent report
+          else
+            echo "No run files came back; keeping the old results"
+          fi
       - name: Commit results
-        # Only commit when the eval itself ran; a failed endpoint check should not overwrite good results.
-        if: always() && steps.eval.outcome != 'skipped' 
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

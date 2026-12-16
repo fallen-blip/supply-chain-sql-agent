@@ -9,7 +9,7 @@ The demo part of text-to-SQL is easy. The parts that decide whether planners can
 
 - **Guardrails**: every query is parsed and checked before it runs, and the database is read-only underneath.
 - **Measured accuracy**: 32 business questions with gold SQL, scored by comparing result sets, plus an adversarial set that tries to make the agent write, read files or follow instructions hidden in the data.
-- **Any model**: it talks to any OpenAI-compatible endpoint with plain `requests`. The published numbers come from free models on GitHub Models, run by a GitHub Actions workflow.
+- **Any model**: it talks to any OpenAI-compatible endpoint with plain `requests`. The published numbers come from open-weight models (Qwen2.5-Coder 7B and 3B) served by Ollama inside a GitHub Actions job, so anyone can rerun them for free.
 
 The data is synthetic (seeded, reproducible) and modelled on the kind of planning data I worked with: plants, materials, suppliers, weekly inventory snapshots, purchase orders and demand history. No real company data is used.
 
@@ -79,7 +79,7 @@ The eval also records steps per question, SQL errors and recoveries, latency and
 
 ## Results
 
-Filled in by the [Eval workflow](https://github.com/fallen-blip/supply-chain-sql-agent/actions/workflows/eval.yml), which runs two GitHub Models models on the free tier and commits [`results/summary.md`](results/summary.md), `results/metrics.json`, per-question CSVs and a chart.
+Filled in by the [Eval workflow](https://github.com/fallen-blip/supply-chain-sql-agent/actions/workflows/eval.yml). It starts Ollama on a GitHub runner, runs each model in its own job, then merges the runs and commits [`results/summary.md`](results/summary.md), `results/metrics.json`, per-question CSVs and a chart.
 
 ## Run it
 
@@ -93,16 +93,19 @@ pytest                                 # offline tests, no model calls
 With a model, set an OpenAI-compatible endpoint (see `.env.example`):
 
 ```bash
-export LLM_BASE_URL=https://models.github.ai/inference   # or http://localhost:11434/v1 for Ollama
-export LLM_MODEL=openai/gpt-4.1-mini
-export LLM_API_KEY=...                                  # a GitHub token with models:read; empty for local servers
+ollama pull qwen2.5-coder:7b
+export LLM_BASE_URL=http://localhost:11434/v1   # or any hosted OpenAI-compatible endpoint
+export LLM_MODEL=qwen2.5-coder:7b
+export LLM_API_KEY=                             # only for hosted endpoints
+
+scagent ping                                    # one tiny request, shows what the endpoint returns
 
 scagent ask "Which plant-material pairs are below safety stock and have no open purchase order?"
-scagent eval --model openai/gpt-4.1-mini --limit 10
+scagent eval --model qwen2.5-coder:7b --limit 10
 scagent report
 ```
 
-The client handles 429s (it honours Retry-After and backs off), paces requests to stay under free-tier limits, and stops with partial results if the daily quota runs out.
+For hosted endpoints the client handles 429s (it honours Retry-After and backs off), can pace requests to stay under rate limits, and stops with partial results if a quota runs out.
 
 ## Limitations
 

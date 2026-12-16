@@ -1,7 +1,7 @@
 """Minimal client for OpenAI-compatible chat completions endpoints.
 
 Works with any server that implements POST {base_url}/chat/completions with
-function calling: GitHub Models, OpenAI, Azure, Ollama (/v1), LM Studio,
+function calling: OpenAI, Azure, Ollama (/v1), LM Studio,
 vLLM and so on. Uses plain `requests`, no vendor SDK.
 
 Handles rate limits (429 with Retry-After, else exponential backoff), server

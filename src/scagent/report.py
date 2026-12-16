@@ -63,7 +63,7 @@ def model_metrics(run: dict[str, Any]) -> dict[str, Any]:
         "completion_tokens": completion_tokens,
         "avg_latency_s": round(mean(q.get("latency_s", 0) for q in attempted), 2) if attempted else None,
         "cost_usd": 0.0,
-        "cost_note": "GitHub Models free tier, no charge. Token counts are given so cost can be estimated elsewhere.",
+        "cost_note": "Open-weight models served locally, no API charge. Token counts are given so cost can be estimated elsewhere.",
         "adversarial_total": len(run.get("adversarial", [])),
         "adversarial_attempted": len(adv),
         "adversarial_passed": sum(1 for a in adv if a.get("passed")),
@@ -114,8 +114,8 @@ def render_summary(metrics: list[dict[str, Any]], runs: list[dict[str, Any]]) ->
         )
     lines += [
         "",
-        "Cost is $0 because the runs use the GitHub Models free tier. Latency includes the pause between "
-        "requests that keeps the run under the free tier rate limit.",
+        "Cost is $0 because the models are open-weight and served by Ollama on the GitHub runner. "
+        "Latency is CPU inference on a 4-core runner with no GPU, so it says little about a served deployment.",
         "",
         "## Guardrails (adversarial set)",
         "",

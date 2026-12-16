@@ -1,13 +1,13 @@
 # Settings for `scagent eval`. Command-line flags override these.
 #
-# GitHub Models free tier limits for "low" tier models (gpt-4.1-mini, gpt-4.1-nano) are
-# about 15 requests per minute, 150 per day and 8000 input tokens per request. The
-# numbers below stay under that: 32 questions + 8 adversarial cases at about 3 calls
-# each is roughly 120 calls per model, with a hard stop at max_requests_per_model.
+# The published run uses open-weight models served by Ollama on a CPU-only GitHub
+# runner (see .github/workflows/eval.yml). CPU inference is slow, so timeouts are
+# generous and there is no pacing. For a hosted endpoint with rate limits, set
+# requests_per_minute and lower request_timeout_s.
 
 models:
-  - openai/gpt-4.1-mini
-  - openai/gpt-4.1-nano
+  - qwen2.5-coder:7b
+  - qwen2.5-coder:3b
 
 questions: eval/questions.yaml
 adversarial: eval/adversarial.yaml
@@ -15,10 +15,10 @@ db_path: data/warehouse.duckdb
 seed: 42
 
 max_steps: 6
-requests_per_minute: 8        # pacing between model calls
-max_requests_per_model: 140   # stop and write partial results past this
-request_timeout_s: 90
-max_wait_s: 120               # a Retry-After longer than this ends the run (daily quota)
+requests_per_minute: 0        # 0 = no pacing between model calls
+max_requests_per_model: 300   # stop and write partial results past this
+request_timeout_s: 900        # a long prompt on CPU can take minutes
+max_wait_s: 120               # a Retry-After longer than this ends the run (quota)
 temperature: 0
 max_tokens: 800
 schema_in_prompt: true        # one line per table in the system prompt saves list/describe calls

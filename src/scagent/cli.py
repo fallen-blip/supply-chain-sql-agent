@@ -89,7 +89,7 @@ def cmd_ping(args: argparse.Namespace) -> int:
     cfg = _load_config(args.config)
     model = args.model or (cfg.get("models") or [None])[0]
     try:
-        client = OpenAICompatibleClient.from_env(model=model, max_retries=1, max_tokens=5)
+        client = OpenAICompatibleClient.from_env(model=model, max_retries=1, max_tokens=5, timeout_s=600)
         print(f"POST {client.url} model={model}")
         res = client.chat([{"role": "user", "content": "Reply with the word ok."}])
     except LLMError as err:
