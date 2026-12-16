@@ -35,7 +35,10 @@ jobs:
           cache: pip
       - run: pip install -e .
       - run: scagent build-db
+      - name: Check the model endpoint answers
+        run: scagent ping
       - name: Run the eval
+        id: eval
         run: scagent eval
       - name: Rebuild the report from whatever finished
         if: always()
@@ -46,7 +49,8 @@ jobs:
           name: eval-results
           path: results/
       - name: Commit results
-        if: always()
+        # Only commit when the eval itself ran; a failed endpoint check should not overwrite good results.
+        if: always() && steps.eval.outcome != 'skipped' 
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

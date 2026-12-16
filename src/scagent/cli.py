@@ -83,6 +83,22 @@ def _load_config(path: str) -> dict[str, Any]:
     return load_yaml(path) if Path(path).exists() else {}
 
 
+def cmd_ping(args: argparse.Namespace) -> int:
+    from .llm import LLMError, OpenAICompatibleClient
+
+    cfg = _load_config(args.config)
+    model = args.model or (cfg.get("models") or [None])[0]
+    try:
+        client = OpenAICompatibleClient.from_env(model=model, max_retries=1, max_tokens=5)
+        print(f"POST {client.url} model={model}")
+        res = client.chat([{"role": "user", "content": "Reply with the word ok."}])
+    except LLMError as err:
+        print(f"Endpoint check failed: {err}", file=sys.stderr)
+        return 1
+    print(f"OK: {res.message.get('content')!r} in {res.latency_s:.2f}s")
+    return 0
+
+
 def cmd_eval(args: argparse.Namespace) -> int:
     from .evaluate import dry_run_factory, evaluate_model, load_adversarial, load_questions
     from .llm import OpenAICompatibleClient
@@ -139,6 +155,10 @@ def cmd_eval(args: argparse.Namespace) -> int:
                 if not run["complete"]:
                     print(f"[{model}] stopped early: {run['stopped_reason']}", file=sys.stderr)
                     exit_code = 1
+                if questions and run["model_calls"] == 0:
+                    print(f"[{model}] no model call succeeded; check the endpoint with `scagent ping`",
+                          file=sys.stderr)
+                    exit_code = 1
     report = write_report(out_dir)
     for m in report["models"]:
         print(f"{m['model']}: execution accuracy {m['execution_accuracy']} "
@@ -192,6 +212,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--dry-run", action="store_true",
                    help="No model: replay gold SQL and the attack SQL through the full pipeline.")
     p.set_defaults(func=cmd_eval)
+
+    p = sub.add_parser("ping", help="Send one tiny request to the configured endpoint and show the reply.")
+    p.add_argument("--model", help="Model to ping (default: first model in the config).")
+    p.add_argument("--config", default="configs/eval.yaml")
+    p.set_defaults(func=cmd_ping)
 
     p = sub.add_parser("report", help="Rebuild summary.md, metrics.json, CSVs and chart from run files.")
     p.add_argument("--out", default="results")

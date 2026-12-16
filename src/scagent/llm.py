@@ -190,7 +190,12 @@ class OpenAICompatibleClient:
                 data = resp.json()
                 choice = data["choices"][0]
             except (ValueError, KeyError, IndexError) as err:
-                raise LLMError(f"Unexpected response body: {resp.text[:300]}") from err
+                ctype = resp.headers.get("Content-Type", "?")
+                final_url = getattr(resp, "url", "?")
+                raise LLMError(
+                    f"Unexpected response (HTTP {resp.status_code}, {ctype}, final URL {final_url}): "
+                    f"{resp.text[:300]}"
+                ) from err
             usage = data.get("usage") or {}
             return ChatResult(
                 message=choice.get("message") or {},
