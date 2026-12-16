@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "supply-chain-sql-agent"
+version = "0.1.0"
+description = "Tool-calling text-to-SQL agent over a synthetic supply chain warehouse, with guardrails and an evaluation harness."
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Nitish Ponneboyina" }]
+requires-python = ">=3.10"
+keywords = ["text-to-sql", "duckdb", "supply-chain", "agents", "evaluation", "guardrails"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+]
+dependencies = [
+    "duckdb>=1.1",
+    "numpy>=1.26",
+    "pandas>=2.1",
+    "sqlglot>=25",
+    "requests>=2.31",
+    "pyyaml>=6.0",
+    "matplotlib>=3.8",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.5"]
+
+[project.scripts]
+scagent = "scagent.cli:main"
+
+[project.urls]
+Repository = "https://github.com/fallen-blip/supply-chain-sql-agent"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
