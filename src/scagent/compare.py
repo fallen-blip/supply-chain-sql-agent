@@ -78,7 +78,10 @@ def _sort_key(value: Any) -> tuple:
     if value is None:
         return (0, 0.0, "")
     if isinstance(value, float):
-        return (1, round(value, 2), "")
+        # exact value, not rounded: rounding creates ties, and ties keep the database's
+        # row order, which is not stable across runs. Sorting by the exact value is safe
+        # with a tolerance because small noise moves each order statistic by at most the noise.
+        return (1, value, "")
     return (2, 0.0, str(value))
 
 

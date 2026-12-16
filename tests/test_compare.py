@@ -66,3 +66,10 @@ def test_duplicate_valued_columns_are_assigned_correctly():
 def test_empty_results():
     assert compare_results([], []).match
     assert not compare_results([("x",)], []).match
+
+
+def test_column_match_does_not_depend_on_row_order_within_rounding_ties():
+    # 0.0675 and 0.0682 round to the same 2-decimal value; row order must not matter
+    gold = [("M1", 0.0675), ("M2", 0.0682), ("M3", 0.0671)]
+    for pred in (gold, list(reversed(gold)), [gold[1], gold[2], gold[0]]):
+        assert compare_results(gold, pred).match
