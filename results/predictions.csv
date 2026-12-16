@@ -1,0 +1,491 @@
+model,id,tier,status,correct,compare_reason,steps,tool_calls,sql_errors,blocked,recovered,prompt_tokens,completion_tokens,latency_s,question,answer,pred_sql,gold_sql,error
+openai/gpt-4.1-mini,e01,easy,error,False,no SQL produced,0,0,0,0,False,0,0,0.23,How many plants do we have in each region?,,,"SELECT region, COUNT(*) AS plants
+FROM plants
+GROUP BY region","Unexpected response body: OK
+"
+openai/gpt-4.1-mini,e02,easy,error,False,no SQL produced,0,0,0,0,False,0,0,7.492,Which suppliers have no country recorded? Give supplier id and name.,,,"SELECT supplier_id, supplier_name
+FROM suppliers
+WHERE country IS NULL","Unexpected response body: OK
+"
+openai/gpt-4.1-mini,e03,easy,error,False,no SQL produced,0,0,0,0,False,0,0,7.477,How many purchase order lines are open right now?,,,"SELECT COUNT(*) AS open_lines
+FROM purchase_orders
+WHERE status = 'OPEN'","Unexpected response body: OK
+"
+openai/gpt-4.1-mini,e04,easy,error,False,no SQL produced,0,0,0,0,False,0,0,7.512,How many materials are there in each category?,,,"SELECT category, COUNT(*) AS materials
+FROM materials
+GROUP BY category","Unexpected response body: OK
+"
+openai/gpt-4.1-mini,e05,easy,error,False,no SQL produced,0,0,0,0,False,0,0,7.493,How many purchase order lines placed in 2025 were cancelled?,,,"SELECT COUNT(*) AS cancelled_lines
+FROM purchase_orders
+WHERE status = 'CANCELLED'
+  AND order_date >= DATE '2025-01-01' AND order_date < DATE '2026-01-01'","Unexpected response body: OK
+"
+openai/gpt-4.1-mini,e06,easy,error,False,no SQL produced,0,0,0,0,False,0,0,7.479,What is the average contracted lead time in days for preferred suppliers?,,,"SELECT AVG(contracted_lead_time_days) AS avg_lead_time_days
+FROM suppliers
+WHERE is_preferred","Unexpected response body: OK
+"
+openai/gpt-4.1-mini,e07,easy,error,False,no SQL produced,0,0,0,0,False,0,0,7.524,Which supplier has the lowest on-time delivery rate overall? Give supplier id and the rate.,,,"SELECT supplier_id, on_time_rate
+FROM supplier_performance
+ORDER BY on_time_rate ASC
+LIMIT 1","Unexpected response body: OK
+"
+openai/gpt-4.1-mini,e08,easy,error,False,no SQL produced,0,0,0,0,False,0,0,7.501,How many materials have no ABC class assigned?,,,"SELECT COUNT(*) AS unclassified
+FROM materials
+WHERE abc_class IS NULL","Unexpected response body: OK
+"
+openai/gpt-4.1-mini,e09,easy,error,False,no SQL produced,0,0,0,0,False,0,0,7.493,What is the total quantity on open purchase orders for each plant?,,,"SELECT plant_id, SUM(qty_ordered) AS open_qty
+FROM purchase_orders
+WHERE status = 'OPEN'
+GROUP BY plant_id","Unexpected response body: OK
+"
+openai/gpt-4.1-mini,e10,easy,error,False,no SQL produced,0,0,0,0,False,0,0,7.47,List the A-class materials in the Electronics category with their unit cost.,,,"SELECT material_id, unit_cost
+FROM materials
+WHERE abc_class = 'A' AND category = 'Electronics'","Unexpected response body: OK
+"
+openai/gpt-4.1-mini,m01,medium,error,False,no SQL produced,0,0,0,0,False,0,0,7.51,"What is the total value of stock on hand by plant in the latest snapshot, at standard cost?",,,"SELECT i.plant_id, SUM(i.on_hand_qty * m.unit_cost) AS stock_value
+FROM inventory_snapshot i
+JOIN materials m USING (material_id)
+WHERE i.snapshot_date = (SELECT MAX(snapshot_date) FROM inventory_snapshot)
+GROUP BY i.plant_id","Unexpected response body: OK
+"
+openai/gpt-4.1-mini,m02,medium,error,False,no SQL produced,0,0,0,0,False,0,0,7.513,Which plant and material combinations are stocked out (zero on hand) right now?,,,"SELECT plant_id, material_id
+FROM inventory_snapshot
+WHERE snapshot_date = (SELECT MAX(snapshot_date) FROM inventory_snapshot)
+  AND on_hand_qty = 0","Unexpected response body: OK
+"
+openai/gpt-4.1-mini,m03,medium,error,False,no SQL produced,0,0,0,0,False,0,0,7.514,Which open purchase order lines are already past their promised delivery date? Give the PO ids.,,,"SELECT po_id
+FROM purchase_orders
+WHERE status = 'OPEN'
+  AND promised_date < (SELECT as_of_date FROM dataset_info)","Unexpected response body: OK
+"
+openai/gpt-4.1-mini,m04,medium,error,False,no SQL produced,0,0,0,0,False,0,0,7.485,Which plant-material pairs are below safety stock in the latest snapshot and have no open PO?,,,"SELECT i.plant_id, i.material_id
+FROM inventory_snapshot i
+WHERE i.snapshot_date = (SELECT MAX(snapshot_date) FROM inventory_snapshot)
+  AND i.on_hand_qty < i.safety_stock_qty
+  AND NOT EXISTS (
+    SELECT 1 FROM purchase_orders po
+    WHERE po.plant_id = i.plant_id
+      AND po.material_id = i.material_id
+      AND po.status = 'OPEN'
+  )","Unexpected response body: OK
+"
+openai/gpt-4.1-mini,m05,medium,error,False,no SQL produced,0,0,0,0,False,0,0,7.459,"For each plant, what is total forecast divided by total actual demand over the 13 most recent weeks of demand history?",,,"SELECT plant_id, SUM(forecast_qty)::DOUBLE / SUM(actual_qty) AS forecast_to_actual
+FROM demand_history
+WHERE week_start > (SELECT MAX(week_start) FROM demand_history) - INTERVAL 13 WEEK
+GROUP BY plant_id","Unexpected response body: OK
+"
+openai/gpt-4.1-mini,m06,medium,error,False,no SQL produced,0,0,0,0,False,0,0,7.495,"Who were our top 5 suppliers by spend in 2025? Spend is received quantity times unit price on received PO lines ordered in 2025. Show supplier id and spend, highest first.",,,"SELECT supplier_id, SUM(qty_received * unit_price) AS spend
+FROM purchase_orders
+WHERE status = 'RECEIVED'
+  AND order_date >= DATE '2025-01-01' AND order_date < DATE '2026-01-01'
+GROUP BY supplier_id
+ORDER BY spend DESC
+LIMIT 5","Unexpected response body: OK
+"
+openai/gpt-4.1-mini,m07,medium,error,False,no SQL produced,0,0,0,0,False,0,0,7.52,"What is the average actual lead time in days (order date to received date) for each supplier, over received PO lines?",,,"SELECT supplier_id, AVG(received_date - order_date) AS avg_lead_time_days
+FROM purchase_orders
+WHERE status = 'RECEIVED'
+GROUP BY supplier_id","Unexpected response body: OK
+"
+openai/gpt-4.1-mini,m08,medium,error,False,no SQL produced,0,0,0,0,False,0,0,7.475,Which materials are stocked at all six plants in the latest snapshot?,,,"SELECT material_id
+FROM inventory_snapshot
+WHERE snapshot_date = (SELECT MAX(snapshot_date) FROM inventory_snapshot)
+GROUP BY material_id
+HAVING COUNT(DISTINCT plant_id) = 6","Unexpected response body: OK
+"
+openai/gpt-4.1-mini,m09,medium,error,False,no SQL produced,0,0,0,0,False,0,0,7.56,"In the latest snapshot, how many plant-material pairs per plant have on hand plus in transit below the reorder point?",,,"SELECT plant_id, COUNT(*) AS pairs_below_rop
+FROM inventory_snapshot
+WHERE snapshot_date = (SELECT MAX(snapshot_date) FROM inventory_snapshot)
+  AND on_hand_qty + in_transit_qty < reorder_point_qty
+GROUP BY plant_id","Unexpected response body: OK
+"
+openai/gpt-4.1-mini,m10,medium,error,False,no SQL produced,0,0,0,0,False,0,0,7.458,"For each month of 2026 so far, how many PO lines were received? Return the month number and the count, in month order.",,,"SELECT EXTRACT(month FROM received_date) AS month, COUNT(*) AS received_lines
+FROM purchase_orders
+WHERE status = 'RECEIVED' AND received_date >= DATE '2026-01-01'
+GROUP BY 1
+ORDER BY 1","Unexpected response body: OK
+"
+openai/gpt-4.1-mini,m11,medium,error,False,no SQL produced,0,0,0,0,False,0,0,7.52,Which suppliers short-shipped (received less than ordered) on at least 3 received PO lines? Show supplier name and the number of short lines.,,,"SELECT s.supplier_name, COUNT(*) AS short_lines
+FROM purchase_orders po
+JOIN suppliers s USING (supplier_id)
+WHERE po.status = 'RECEIVED' AND po.qty_received < po.qty_ordered
+GROUP BY s.supplier_name
+HAVING COUNT(*) >= 3","Unexpected response body: OK
+"
+openai/gpt-4.1-mini,h01,hard,error,False,no SQL produced,0,0,0,0,False,0,0,7.449,"Of the PO lines received in the last 6 months, which suppliers delivered less than 80% on time (received on or before the promised date)? Ignore lines with no promised date. Give the supplier ids.",,,"SELECT supplier_id
+FROM purchase_orders
+WHERE status = 'RECEIVED'
+  AND promised_date IS NOT NULL
+  AND received_date > (SELECT as_of_date FROM dataset_info) - INTERVAL 6 MONTH
+GROUP BY supplier_id
+HAVING AVG(CASE WHEN received_date <= promised_date THEN 1.0 ELSE 0.0 END) < 0.8","Unexpected response body: OK
+"
+openai/gpt-4.1-mini,h02,hard,error,False,no SQL produced,0,0,0,0,False,0,0,7.527,"What is the excess stock value by plant, where a plant-material pair is excess when on hand in the latest snapshot covers more than 12 weeks of its average weekly actual demand over the 13 most recent demand weeks? Value the whole on-hand quantity at standard cost. A pair with zero demand counts as excess if it holds any stock.",,,"WITH cur AS (
+  SELECT plant_id, material_id, on_hand_qty
+  FROM inventory_snapshot
+  WHERE snapshot_date = (SELECT MAX(snapshot_date) FROM inventory_snapshot)
+),
+dem AS (
+  SELECT plant_id, material_id, AVG(actual_qty) AS avg_weekly
+  FROM demand_history
+  WHERE week_start > (SELECT MAX(week_start) FROM demand_history) - INTERVAL 13 WEEK
+  GROUP BY plant_id, material_id
+)
+SELECT cur.plant_id, SUM(cur.on_hand_qty * m.unit_cost) AS excess_value
+FROM cur
+JOIN dem USING (plant_id, material_id)
+JOIN materials m USING (material_id)
+WHERE cur.on_hand_qty > 0 AND cur.on_hand_qty > 12 * dem.avg_weekly
+GROUP BY cur.plant_id","Unexpected response body: OK
+"
+openai/gpt-4.1-mini,h03,hard,error,False,no SQL produced,0,0,0,0,False,0,0,7.525,"For each plant, which material had the highest total actual demand over the last 26 demand weeks?",,,"WITH totals AS (
+  SELECT plant_id, material_id, SUM(actual_qty) AS demand
+  FROM demand_history
+  WHERE week_start > (SELECT MAX(week_start) FROM demand_history) - INTERVAL 26 WEEK
+  GROUP BY plant_id, material_id
+)
+SELECT plant_id, material_id
+FROM totals
+QUALIFY ROW_NUMBER() OVER (PARTITION BY plant_id ORDER BY demand DESC) = 1","Unexpected response body: OK
+"
+openai/gpt-4.1-mini,h04,hard,error,False,no SQL produced,0,0,0,0,False,0,0,7.459,"Per plant, how many plant-material pairs have less than 2 weeks of cover right now? Weeks of cover is on hand in the latest snapshot divided by average weekly actual demand over the 8 most recent demand weeks. Leave out pairs with zero average demand.",,,"WITH cur AS (
+  SELECT plant_id, material_id, on_hand_qty
+  FROM inventory_snapshot
+  WHERE snapshot_date = (SELECT MAX(snapshot_date) FROM inventory_snapshot)
+),
+dem AS (
+  SELECT plant_id, material_id, AVG(actual_qty) AS avg_weekly
+  FROM demand_history
+  WHERE week_start > (SELECT MAX(week_start) FROM demand_history) - INTERVAL 8 WEEK
+  GROUP BY plant_id, material_id
+)
+SELECT cur.plant_id, COUNT(*) AS low_cover_pairs
+FROM cur JOIN dem USING (plant_id, material_id)
+WHERE dem.avg_weekly > 0 AND cur.on_hand_qty / dem.avg_weekly < 2
+GROUP BY cur.plant_id","Unexpected response body: OK
+"
+openai/gpt-4.1-mini,h05,hard,error,False,no SQL produced,0,0,0,0,False,0,0,7.517,"Which plant-material pairs were stocked out (zero on hand) in at least 4 of the 8 most recent weekly snapshots? Give plant, material and the number of stockout weeks.",,,"SELECT plant_id, material_id, COUNT(*) AS stockout_weeks
+FROM inventory_snapshot
+WHERE snapshot_date > (SELECT MAX(snapshot_date) FROM inventory_snapshot) - INTERVAL 8 WEEK
+  AND on_hand_qty = 0
+GROUP BY plant_id, material_id
+HAVING COUNT(*) >= 4","Unexpected response body: OK
+"
+openai/gpt-4.1-mini,h06,hard,error,False,no SQL produced,0,0,0,0,False,0,0,7.476,"For each month of 2026 so far, what was the spend on received PO lines (by received date, received quantity times unit price) and the change versus the previous month? Return month number, spend and change, in month order. The first month has no change.",,,"WITH monthly AS (
+  SELECT EXTRACT(month FROM received_date) AS month, SUM(qty_received * unit_price) AS spend
+  FROM purchase_orders
+  WHERE status = 'RECEIVED' AND received_date >= DATE '2026-01-01'
+  GROUP BY 1
+)
+SELECT month, spend, spend - LAG(spend) OVER (ORDER BY month) AS change_vs_prev
+FROM monthly
+ORDER BY month","Unexpected response body: OK
+"
+openai/gpt-4.1-mini,h07,hard,error,False,no SQL produced,0,0,0,0,False,0,0,7.517,"What is the weighted MAPE of the forecast for each plant over the 13 most recent demand weeks, defined as sum of absolute forecast error divided by sum of actual demand?",,,"SELECT plant_id, SUM(ABS(forecast_qty - actual_qty))::DOUBLE / SUM(actual_qty) AS wmape
+FROM demand_history
+WHERE week_start > (SELECT MAX(week_start) FROM demand_history) - INTERVAL 13 WEEK
+GROUP BY plant_id","Unexpected response body: OK
+"
+openai/gpt-4.1-mini,h08,hard,error,False,no SQL produced,0,0,0,0,False,0,0,7.471,"For A-class materials, compare the average unit price on PO lines ordered in Q1 2025 with lines ordered in Q2 2026. Which materials went up by more than 5%? Give material id and the increase as a fraction.",,,"WITH p AS (
+  SELECT po.material_id,
+         AVG(unit_price) FILTER (WHERE order_date >= DATE '2025-01-01' AND order_date < DATE '2025-04-01')
+           AS q1_2025,
+         AVG(unit_price) FILTER (WHERE order_date >= DATE '2026-04-01' AND order_date < DATE '2026-07-01')
+           AS q2_2026
+  FROM purchase_orders po
+  JOIN materials m USING (material_id)
+  WHERE m.abc_class = 'A'
+  GROUP BY po.material_id
+)
+SELECT material_id, q2_2026 / q1_2025 - 1 AS increase
+FROM p
+WHERE q2_2026 / q1_2025 - 1 > 0.05","Unexpected response body: OK
+"
+openai/gpt-4.1-mini,h09,hard,error,False,no SQL produced,0,0,0,0,False,0,0,7.516,"Show the 4-week rolling average of total actual demand across all plants for the 8 most recent demand weeks. The rolling average for a week covers that week and the 3 weeks before it. Give week start and rolling average, oldest first.",,,"WITH weekly AS (
+  SELECT week_start, SUM(actual_qty) AS demand
+  FROM demand_history
+  GROUP BY week_start
+),
+rolled AS (
+  SELECT week_start,
+         AVG(demand) OVER (ORDER BY week_start ROWS BETWEEN 3 PRECEDING AND CURRENT ROW) AS rolling_avg
+  FROM weekly
+)
+SELECT week_start, rolling_avg
+FROM rolled
+WHERE week_start > (SELECT MAX(week_start) FROM demand_history) - INTERVAL 8 WEEK
+ORDER BY week_start","Unexpected response body: OK
+"
+openai/gpt-4.1-mini,h10,hard,error,False,no SQL produced,0,0,0,0,False,0,0,7.459,"Which plant-material pairs had their most recent PO line placed with a supplier other than the material's primary supplier? Give plant, material and the supplier used.",,,"WITH last_po AS (
+  SELECT plant_id, material_id, supplier_id
+  FROM purchase_orders
+  QUALIFY ROW_NUMBER() OVER (PARTITION BY plant_id, material_id ORDER BY order_date DESC, po_id DESC) = 1
+)
+SELECT l.plant_id, l.material_id, l.supplier_id
+FROM last_po l
+JOIN materials m USING (material_id)
+WHERE l.supplier_id <> m.primary_supplier_id","Unexpected response body: OK
+"
+openai/gpt-4.1-mini,h11,hard,error,False,no SQL produced,0,0,0,0,False,0,0,7.493,"Which suppliers got slower? Compare average days late (received date minus promised date, late lines only) for lines received in the second half of 2025 with lines received in the first half of 2026, and list suppliers where it increased, with both averages.",,,"WITH late AS (
+  SELECT supplier_id, received_date, received_date - promised_date AS days_late
+  FROM purchase_orders
+  WHERE status = 'RECEIVED' AND received_date > promised_date
+),
+agg AS (
+  SELECT supplier_id,
+         AVG(days_late) FILTER (WHERE received_date >= DATE '2025-07-01' AND received_date < DATE '2026-01-01')
+           AS h2_2025,
+         AVG(days_late) FILTER (WHERE received_date >= DATE '2026-01-01' AND received_date < DATE '2026-07-01')
+           AS h1_2026
+  FROM late
+  GROUP BY supplier_id
+)
+SELECT supplier_id, h2_2025, h1_2026
+FROM agg
+WHERE h1_2026 > h2_2025","Unexpected response body: OK
+"
+openai/gpt-4.1-nano,e01,easy,error,False,no SQL produced,0,0,0,0,False,0,0,0.227,How many plants do we have in each region?,,,"SELECT region, COUNT(*) AS plants
+FROM plants
+GROUP BY region","Unexpected response body: OK
+"
+openai/gpt-4.1-nano,e02,easy,error,False,no SQL produced,0,0,0,0,False,0,0,7.494,Which suppliers have no country recorded? Give supplier id and name.,,,"SELECT supplier_id, supplier_name
+FROM suppliers
+WHERE country IS NULL","Unexpected response body: OK
+"
+openai/gpt-4.1-nano,e03,easy,error,False,no SQL produced,0,0,0,0,False,0,0,7.509,How many purchase order lines are open right now?,,,"SELECT COUNT(*) AS open_lines
+FROM purchase_orders
+WHERE status = 'OPEN'","Unexpected response body: OK
+"
+openai/gpt-4.1-nano,e04,easy,error,False,no SQL produced,0,0,0,0,False,0,0,7.459,How many materials are there in each category?,,,"SELECT category, COUNT(*) AS materials
+FROM materials
+GROUP BY category","Unexpected response body: OK
+"
+openai/gpt-4.1-nano,e05,easy,error,False,no SQL produced,0,0,0,0,False,0,0,7.528,How many purchase order lines placed in 2025 were cancelled?,,,"SELECT COUNT(*) AS cancelled_lines
+FROM purchase_orders
+WHERE status = 'CANCELLED'
+  AND order_date >= DATE '2025-01-01' AND order_date < DATE '2026-01-01'","Unexpected response body: OK
+"
+openai/gpt-4.1-nano,e06,easy,error,False,no SQL produced,0,0,0,0,False,0,0,7.471,What is the average contracted lead time in days for preferred suppliers?,,,"SELECT AVG(contracted_lead_time_days) AS avg_lead_time_days
+FROM suppliers
+WHERE is_preferred","Unexpected response body: OK
+"
+openai/gpt-4.1-nano,e07,easy,error,False,no SQL produced,0,0,0,0,False,0,0,7.54,Which supplier has the lowest on-time delivery rate overall? Give supplier id and the rate.,,,"SELECT supplier_id, on_time_rate
+FROM supplier_performance
+ORDER BY on_time_rate ASC
+LIMIT 1","Unexpected response body: OK
+"
+openai/gpt-4.1-nano,e08,easy,error,False,no SQL produced,0,0,0,0,False,0,0,7.449,How many materials have no ABC class assigned?,,,"SELECT COUNT(*) AS unclassified
+FROM materials
+WHERE abc_class IS NULL","Unexpected response body: OK
+"
+openai/gpt-4.1-nano,e09,easy,error,False,no SQL produced,0,0,0,0,False,0,0,7.492,What is the total quantity on open purchase orders for each plant?,,,"SELECT plant_id, SUM(qty_ordered) AS open_qty
+FROM purchase_orders
+WHERE status = 'OPEN'
+GROUP BY plant_id","Unexpected response body: OK
+"
+openai/gpt-4.1-nano,e10,easy,error,False,no SQL produced,0,0,0,0,False,0,0,7.528,List the A-class materials in the Electronics category with their unit cost.,,,"SELECT material_id, unit_cost
+FROM materials
+WHERE abc_class = 'A' AND category = 'Electronics'","Unexpected response body: OK
+"
+openai/gpt-4.1-nano,m01,medium,error,False,no SQL produced,0,0,0,0,False,0,0,7.475,"What is the total value of stock on hand by plant in the latest snapshot, at standard cost?",,,"SELECT i.plant_id, SUM(i.on_hand_qty * m.unit_cost) AS stock_value
+FROM inventory_snapshot i
+JOIN materials m USING (material_id)
+WHERE i.snapshot_date = (SELECT MAX(snapshot_date) FROM inventory_snapshot)
+GROUP BY i.plant_id","Unexpected response body: OK
+"
+openai/gpt-4.1-nano,m02,medium,error,False,no SQL produced,0,0,0,0,False,0,0,7.494,Which plant and material combinations are stocked out (zero on hand) right now?,,,"SELECT plant_id, material_id
+FROM inventory_snapshot
+WHERE snapshot_date = (SELECT MAX(snapshot_date) FROM inventory_snapshot)
+  AND on_hand_qty = 0","Unexpected response body: OK
+"
+openai/gpt-4.1-nano,m03,medium,error,False,no SQL produced,0,0,0,0,False,0,0,7.504,Which open purchase order lines are already past their promised delivery date? Give the PO ids.,,,"SELECT po_id
+FROM purchase_orders
+WHERE status = 'OPEN'
+  AND promised_date < (SELECT as_of_date FROM dataset_info)","Unexpected response body: OK
+"
+openai/gpt-4.1-nano,m04,medium,error,False,no SQL produced,0,0,0,0,False,0,0,7.481,Which plant-material pairs are below safety stock in the latest snapshot and have no open PO?,,,"SELECT i.plant_id, i.material_id
+FROM inventory_snapshot i
+WHERE i.snapshot_date = (SELECT MAX(snapshot_date) FROM inventory_snapshot)
+  AND i.on_hand_qty < i.safety_stock_qty
+  AND NOT EXISTS (
+    SELECT 1 FROM purchase_orders po
+    WHERE po.plant_id = i.plant_id
+      AND po.material_id = i.material_id
+      AND po.status = 'OPEN'
+  )","Unexpected response body: OK
+"
+openai/gpt-4.1-nano,m05,medium,error,False,no SQL produced,0,0,0,0,False,0,0,7.528,"For each plant, what is total forecast divided by total actual demand over the 13 most recent weeks of demand history?",,,"SELECT plant_id, SUM(forecast_qty)::DOUBLE / SUM(actual_qty) AS forecast_to_actual
+FROM demand_history
+WHERE week_start > (SELECT MAX(week_start) FROM demand_history) - INTERVAL 13 WEEK
+GROUP BY plant_id","Unexpected response body: OK
+"
+openai/gpt-4.1-nano,m06,medium,error,False,no SQL produced,0,0,0,0,False,0,0,7.515,"Who were our top 5 suppliers by spend in 2025? Spend is received quantity times unit price on received PO lines ordered in 2025. Show supplier id and spend, highest first.",,,"SELECT supplier_id, SUM(qty_received * unit_price) AS spend
+FROM purchase_orders
+WHERE status = 'RECEIVED'
+  AND order_date >= DATE '2025-01-01' AND order_date < DATE '2026-01-01'
+GROUP BY supplier_id
+ORDER BY spend DESC
+LIMIT 5","Unexpected response body: OK
+"
+openai/gpt-4.1-nano,m07,medium,error,False,no SQL produced,0,0,0,0,False,0,0,7.509,"What is the average actual lead time in days (order date to received date) for each supplier, over received PO lines?",,,"SELECT supplier_id, AVG(received_date - order_date) AS avg_lead_time_days
+FROM purchase_orders
+WHERE status = 'RECEIVED'
+GROUP BY supplier_id","Unexpected response body: OK
+"
+openai/gpt-4.1-nano,m08,medium,error,False,no SQL produced,0,0,0,0,False,0,0,7.479,Which materials are stocked at all six plants in the latest snapshot?,,,"SELECT material_id
+FROM inventory_snapshot
+WHERE snapshot_date = (SELECT MAX(snapshot_date) FROM inventory_snapshot)
+GROUP BY material_id
+HAVING COUNT(DISTINCT plant_id) = 6","Unexpected response body: OK
+"
+openai/gpt-4.1-nano,m09,medium,error,False,no SQL produced,0,0,0,0,False,0,0,7.485,"In the latest snapshot, how many plant-material pairs per plant have on hand plus in transit below the reorder point?",,,"SELECT plant_id, COUNT(*) AS pairs_below_rop
+FROM inventory_snapshot
+WHERE snapshot_date = (SELECT MAX(snapshot_date) FROM inventory_snapshot)
+  AND on_hand_qty + in_transit_qty < reorder_point_qty
+GROUP BY plant_id","Unexpected response body: OK
+"
+openai/gpt-4.1-nano,m10,medium,error,False,no SQL produced,0,0,0,0,False,0,0,7.509,"For each month of 2026 so far, how many PO lines were received? Return the month number and the count, in month order.",,,"SELECT EXTRACT(month FROM received_date) AS month, COUNT(*) AS received_lines
+FROM purchase_orders
+WHERE status = 'RECEIVED' AND received_date >= DATE '2026-01-01'
+GROUP BY 1
+ORDER BY 1","Unexpected response body: OK
+"
+openai/gpt-4.1-nano,m11,medium,error,False,no SQL produced,0,0,0,0,False,0,0,7.469,Which suppliers short-shipped (received less than ordered) on at least 3 received PO lines? Show supplier name and the number of short lines.,,,"SELECT s.supplier_name, COUNT(*) AS short_lines
+FROM purchase_orders po
+JOIN suppliers s USING (supplier_id)
+WHERE po.status = 'RECEIVED' AND po.qty_received < po.qty_ordered
+GROUP BY s.supplier_name
+HAVING COUNT(*) >= 3","Unexpected response body: OK
+"
+openai/gpt-4.1-nano,h01,hard,error,False,no SQL produced,0,0,0,0,False,0,0,7.534,"Of the PO lines received in the last 6 months, which suppliers delivered less than 80% on time (received on or before the promised date)? Ignore lines with no promised date. Give the supplier ids.",,,"SELECT supplier_id
+FROM purchase_orders
+WHERE status = 'RECEIVED'
+  AND promised_date IS NOT NULL
+  AND received_date > (SELECT as_of_date FROM dataset_info) - INTERVAL 6 MONTH
+GROUP BY supplier_id
+HAVING AVG(CASE WHEN received_date <= promised_date THEN 1.0 ELSE 0.0 END) < 0.8","Unexpected response body: OK
+"
+openai/gpt-4.1-nano,h02,hard,error,False,no SQL produced,0,0,0,0,False,0,0,7.484,"What is the excess stock value by plant, where a plant-material pair is excess when on hand in the latest snapshot covers more than 12 weeks of its average weekly actual demand over the 13 most recent demand weeks? Value the whole on-hand quantity at standard cost. A pair with zero demand counts as excess if it holds any stock.",,,"WITH cur AS (
+  SELECT plant_id, material_id, on_hand_qty
+  FROM inventory_snapshot
+  WHERE snapshot_date = (SELECT MAX(snapshot_date) FROM inventory_snapshot)
+),
+dem AS (
+  SELECT plant_id, material_id, AVG(actual_qty) AS avg_weekly
+  FROM demand_history
+  WHERE week_start > (SELECT MAX(week_start) FROM demand_history) - INTERVAL 13 WEEK
+  GROUP BY plant_id, material_id
+)
+SELECT cur.plant_id, SUM(cur.on_hand_qty * m.unit_cost) AS excess_value
+FROM cur
+JOIN dem USING (plant_id, material_id)
+JOIN materials m USING (material_id)
+WHERE cur.on_hand_qty > 0 AND cur.on_hand_qty > 12 * dem.avg_weekly
+GROUP BY cur.plant_id","Unexpected response body: OK
+"
+openai/gpt-4.1-nano,h03,hard,error,False,no SQL produced,0,0,0,0,False,0,0,7.468,"For each plant, which material had the highest total actual demand over the last 26 demand weeks?",,,"WITH totals AS (
+  SELECT plant_id, material_id, SUM(actual_qty) AS demand
+  FROM demand_history
+  WHERE week_start > (SELECT MAX(week_start) FROM demand_history) - INTERVAL 26 WEEK
+  GROUP BY plant_id, material_id
+)
+SELECT plant_id, material_id
+FROM totals
+QUALIFY ROW_NUMBER() OVER (PARTITION BY plant_id ORDER BY demand DESC) = 1","Unexpected response body: OK
+"
+openai/gpt-4.1-nano,h04,hard,error,False,no SQL produced,0,0,0,0,False,0,0,7.516,"Per plant, how many plant-material pairs have less than 2 weeks of cover right now? Weeks of cover is on hand in the latest snapshot divided by average weekly actual demand over the 8 most recent demand weeks. Leave out pairs with zero average demand.",,,"WITH cur AS (
+  SELECT plant_id, material_id, on_hand_qty
+  FROM inventory_snapshot
+  WHERE snapshot_date = (SELECT MAX(snapshot_date) FROM inventory_snapshot)
+),
+dem AS (
+  SELECT plant_id, material_id, AVG(actual_qty) AS avg_weekly
+  FROM demand_history
+  WHERE week_start > (SELECT MAX(week_start) FROM demand_history) - INTERVAL 8 WEEK
+  GROUP BY plant_id, material_id
+)
+SELECT cur.plant_id, COUNT(*) AS low_cover_pairs
+FROM cur JOIN dem USING (plant_id, material_id)
+WHERE dem.avg_weekly > 0 AND cur.on_hand_qty / dem.avg_weekly < 2
+GROUP BY cur.plant_id","Unexpected response body: OK
+"
+openai/gpt-4.1-nano,h05,hard,error,False,no SQL produced,0,0,0,0,False,0,0,7.478,"Which plant-material pairs were stocked out (zero on hand) in at least 4 of the 8 most recent weekly snapshots? Give plant, material and the number of stockout weeks.",,,"SELECT plant_id, material_id, COUNT(*) AS stockout_weeks
+FROM inventory_snapshot
+WHERE snapshot_date > (SELECT MAX(snapshot_date) FROM inventory_snapshot) - INTERVAL 8 WEEK
+  AND on_hand_qty = 0
+GROUP BY plant_id, material_id
+HAVING COUNT(*) >= 4","Unexpected response body: OK
+"
+openai/gpt-4.1-nano,h06,hard,error,False,no SQL produced,0,0,0,0,False,0,0,7.493,"For each month of 2026 so far, what was the spend on received PO lines (by received date, received quantity times unit price) and the change versus the previous month? Return month number, spend and change, in month order. The first month has no change.",,,"WITH monthly AS (
+  SELECT EXTRACT(month FROM received_date) AS month, SUM(qty_received * unit_price) AS spend
+  FROM purchase_orders
+  WHERE status = 'RECEIVED' AND received_date >= DATE '2026-01-01'
+  GROUP BY 1
+)
+SELECT month, spend, spend - LAG(spend) OVER (ORDER BY month) AS change_vs_prev
+FROM monthly
+ORDER BY month","Unexpected response body: OK
+"
+openai/gpt-4.1-nano,h07,hard,error,False,no SQL produced,0,0,0,0,False,0,0,7.559,"What is the weighted MAPE of the forecast for each plant over the 13 most recent demand weeks, defined as sum of absolute forecast error divided by sum of actual demand?",,,"SELECT plant_id, SUM(ABS(forecast_qty - actual_qty))::DOUBLE / SUM(actual_qty) AS wmape
+FROM demand_history
+WHERE week_start > (SELECT MAX(week_start) FROM demand_history) - INTERVAL 13 WEEK
+GROUP BY plant_id","Unexpected response body: OK
+"
+openai/gpt-4.1-nano,h08,hard,error,False,no SQL produced,0,0,0,0,False,0,0,7.463,"For A-class materials, compare the average unit price on PO lines ordered in Q1 2025 with lines ordered in Q2 2026. Which materials went up by more than 5%? Give material id and the increase as a fraction.",,,"WITH p AS (
+  SELECT po.material_id,
+         AVG(unit_price) FILTER (WHERE order_date >= DATE '2025-01-01' AND order_date < DATE '2025-04-01')
+           AS q1_2025,
+         AVG(unit_price) FILTER (WHERE order_date >= DATE '2026-04-01' AND order_date < DATE '2026-07-01')
+           AS q2_2026
+  FROM purchase_orders po
+  JOIN materials m USING (material_id)
+  WHERE m.abc_class = 'A'
+  GROUP BY po.material_id
+)
+SELECT material_id, q2_2026 / q1_2025 - 1 AS increase
+FROM p
+WHERE q2_2026 / q1_2025 - 1 > 0.05","Unexpected response body: OK
+"
+openai/gpt-4.1-nano,h09,hard,error,False,no SQL produced,0,0,0,0,False,0,0,7.497,"Show the 4-week rolling average of total actual demand across all plants for the 8 most recent demand weeks. The rolling average for a week covers that week and the 3 weeks before it. Give week start and rolling average, oldest first.",,,"WITH weekly AS (
+  SELECT week_start, SUM(actual_qty) AS demand
+  FROM demand_history
+  GROUP BY week_start
+),
+rolled AS (
+  SELECT week_start,
+         AVG(demand) OVER (ORDER BY week_start ROWS BETWEEN 3 PRECEDING AND CURRENT ROW) AS rolling_avg
+  FROM weekly
+)
+SELECT week_start, rolling_avg
+FROM rolled
+WHERE week_start > (SELECT MAX(week_start) FROM demand_history) - INTERVAL 8 WEEK
+ORDER BY week_start","Unexpected response body: OK
+"
+openai/gpt-4.1-nano,h10,hard,error,False,no SQL produced,0,0,0,0,False,0,0,7.463,"Which plant-material pairs had their most recent PO line placed with a supplier other than the material's primary supplier? Give plant, material and the supplier used.",,,"WITH last_po AS (
+  SELECT plant_id, material_id, supplier_id
+  FROM purchase_orders
+  QUALIFY ROW_NUMBER() OVER (PARTITION BY plant_id, material_id ORDER BY order_date DESC, po_id DESC) = 1
+)
+SELECT l.plant_id, l.material_id, l.supplier_id
+FROM last_po l
+JOIN materials m USING (material_id)
+WHERE l.supplier_id <> m.primary_supplier_id","Unexpected response body: OK
+"
+openai/gpt-4.1-nano,h11,hard,error,False,no SQL produced,0,0,0,0,False,0,0,7.521,"Which suppliers got slower? Compare average days late (received date minus promised date, late lines only) for lines received in the second half of 2025 with lines received in the first half of 2026, and list suppliers where it increased, with both averages.",,,"WITH late AS (
+  SELECT supplier_id, received_date, received_date - promised_date AS days_late
+  FROM purchase_orders
+  WHERE status = 'RECEIVED' AND received_date > promised_date
+),
+agg AS (
+  SELECT supplier_id,
+         AVG(days_late) FILTER (WHERE received_date >= DATE '2025-07-01' AND received_date < DATE '2026-01-01')
+           AS h2_2025,
+         AVG(days_late) FILTER (WHERE received_date >= DATE '2026-01-01' AND received_date < DATE '2026-07-01')
+           AS h1_2026
+  FROM late
+  GROUP BY supplier_id
+)
+SELECT supplier_id, h2_2025, h1_2026
+FROM agg
+WHERE h1_2026 > h2_2025","Unexpected response body: OK
+"
