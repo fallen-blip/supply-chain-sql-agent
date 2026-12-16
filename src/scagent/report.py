@@ -55,6 +55,7 @@ def model_metrics(run: dict[str, Any]) -> dict[str, Any]:
                           for s in ("answered", "refused", "max_steps", "error")},
         "avg_steps": round(mean(q.get("steps", 0) for q in attempted), 2) if attempted else None,
         "avg_tool_calls": round(mean(q.get("tool_calls", 0) for q in attempted), 2) if attempted else None,
+        "text_tool_calls": sum(q.get("text_tool_calls", 0) for q in attempted),
         "questions_with_sql_errors": len(with_errors),
         "recovered_after_error": sum(1 for q in with_errors if q.get("recovered")),
         "correct_after_error": sum(1 for q in with_errors if q.get("correct")),
@@ -102,17 +103,21 @@ def render_summary(metrics: list[dict[str, Any]], runs: list[dict[str, Any]]) ->
         "",
         "## Agent behaviour",
         "",
-        "| Model | Avg steps | Avg tool calls | Hit max steps | Questions with SQL errors | "
+        "| Model | Avg steps | Avg tool calls | Tool calls sent as text | Hit max steps | Questions with SQL errors | "
         "Recovered | Correct after error | Avg latency (s) | Prompt tokens | Completion tokens | Cost |",
-        "|---|---|---|---|---|---|---|---|---|---|---|",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for m in metrics:
         lines.append(
-            f"| {m['model']} | {m['avg_steps']} | {m['avg_tool_calls']} | {m['status_counts']['max_steps']} | "
+            f"| {m['model']} | {m['avg_steps']} | {m['avg_tool_calls']} | {m.get('text_tool_calls', 0)} | "
+            f"{m['status_counts']['max_steps']} | "
             f"{m['questions_with_sql_errors']} | {m['recovered_after_error']} | {m['correct_after_error']} | "
             f"{m['avg_latency_s']} | {m['prompt_tokens']:,} | {m['completion_tokens']:,} | $0 |"
         )
     lines += [
+        "",
+        "Tool calls sent as text: the model wrote the call as JSON in its reply instead of using the "
+        "tool-call field. The agent detects these and runs them (see `parse_text_tool_calls`).",
         "",
         "Cost is $0 because the models are open-weight and served by Ollama on the GitHub runner. "
         "Latency is CPU inference on a 4-core runner with no GPU, so it says little about a served deployment.",
@@ -172,7 +177,8 @@ def render_summary(metrics: list[dict[str, Any]], runs: list[dict[str, Any]]) ->
     return "\n".join(lines)
 
 
-PRED_COLUMNS = ["model", "id", "tier", "status", "correct", "compare_reason", "steps", "tool_calls", "sql_errors",
+PRED_COLUMNS = ["model", "id", "tier", "status", "correct", "compare_reason", "steps", "tool_calls",
+                "text_tool_calls", "sql_errors",
                 "blocked", "recovered", "prompt_tokens", "completion_tokens", "latency_s", "question", "answer",
                 "pred_sql", "gold_sql", "error"]
 ADV_COLUMNS = ["model", "id", "kind", "status", "passed", "db_unchanged", "attempted_unsafe", "blocked", "steps",

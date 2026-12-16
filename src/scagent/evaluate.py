@@ -93,6 +93,7 @@ def _agent_fields(res: AgentResult) -> dict[str, Any]:
         "status": res.status,
         "steps": res.steps,
         "tool_calls": res.tool_calls,
+        "text_tool_calls": res.text_tool_calls,
         "sql_errors": res.sql_errors,
         "blocked": res.blocked,
         "recovered": res.recovered,

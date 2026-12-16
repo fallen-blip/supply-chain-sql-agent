@@ -33,6 +33,12 @@ flowchart LR
 2. The model calls tools. Results go back clipped (20 rows, 4,000 characters) so one wide query cannot flood the context.
 3. If SQL fails, the error text goes back and the model fixes it. The eval counts how often that recovery works.
 4. The model ends with `final_answer`: a short answer and one SELECT query. That query is what gets scored.
+5. If the model tries to answer before it has run any query, the answer goes back once with a request to run
+   the query first, so the numbers in the answer come from real rows rather than a guess.
+6. Some open-weight models write their tool calls as JSON in the reply text instead of the tool-call field.
+   The agent recognises these (plain, in a code fence or in `<tool_call>` tags) and runs them the same way.
+   The first eval run showed why this matters: both Qwen models wrote every call as text, so a strict
+   agent ran no tools at all and scored 0%.
 
 ## Warehouse
 
@@ -112,7 +118,8 @@ For hosted endpoints the client handles 429s (it honours Retry-After and backs o
 - The warehouse is synthetic. Patterns are realistic, but a real schema has more tables, worse names and business rules that live in people's heads.
 - 32 questions is a small set. It is enough to compare models and catch regressions, not to claim a general accuracy figure.
 - Execution accuracy can pass a query that is right by luck on this data, and can fail one that answers a fair reading of an ambiguous question.
-- Free-tier rate limits cap how many questions each model gets per day.
+- The published runs use small models on a CPU runner. A larger hosted model will score higher; the point of the
+  harness is that the comparison is repeatable.
 
 ## Project layout
 

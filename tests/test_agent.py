@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 
-from scagent.agent import SQLAgent
+from scagent.agent import SQLAgent, parse_text_tool_calls
 from scagent.llm import ScriptedLLM, tool_call
 
 GOOD_SQL = "SELECT region, COUNT(*) AS plants FROM plants GROUP BY region"
@@ -63,11 +63,51 @@ def test_blocked_query_is_counted_and_database_untouched(db):
 def test_final_answer_with_unsafe_sql_is_rejected_then_fixed(db):
     llm = ScriptedLLM([
         [tool_call("final_answer", {"answer": "done", "sql": "DELETE FROM plants"}, "1")],
-        [tool_call("final_answer", {"answer": "ok", "sql": GOOD_SQL}, "2")],
+        [tool_call("run_sql", {"sql": GOOD_SQL}, "2")],
+        [tool_call("final_answer", {"answer": "ok", "sql": GOOD_SQL}, "3")],
     ])
     res = SQLAgent(llm, db).run("plants per region")
     assert res.status == "answered" and res.sql == GOOD_SQL
     assert res.blocked == 1 and res.recovered
+
+
+def test_answer_before_any_query_is_sent_back_once(db):
+    llm = ScriptedLLM([
+        [tool_call("final_answer", {"answer": "About 2 per region.", "sql": GOOD_SQL}, "1")],
+        [tool_call("final_answer", {"answer": "Two per region.", "sql": GOOD_SQL}, "2")],
+    ])
+    res = SQLAgent(llm, db).run("plants per region")
+    first = json.loads(llm.seen_messages[1][-1]["content"])
+    assert "run_sql first" in first["error"]
+    # asked only once: the second attempt is accepted even though run_sql was never called
+    assert res.status == "answered" and res.sql == GOOD_SQL and res.steps == 2
+
+
+def test_tool_calls_written_as_text_are_run(db):
+    run = json.dumps({"name": "run_sql", "arguments": {"sql": GOOD_SQL}})
+    final = json.dumps({"name": "final_answer", "arguments": {"answer": "Two per region.", "sql": GOOD_SQL}})
+    fenced = f"```json\n{run}\n```"
+    tagged = f"<tool_call>{final}</tool_call>"
+    llm = ScriptedLLM([fenced, tagged])
+    res = SQLAgent(llm, db).run("plants per region")
+    assert res.status == "answered" and res.sql == GOOD_SQL
+    assert res.text_tool_calls == 2 and res.tool_calls == 2 and res.steps == 2
+    # results go back as a user message, since there are no call ids to answer
+    sent = llm.seen_messages[1][-1]
+    assert sent["role"] == "user" and sent["content"].startswith("Tool results:")
+    assert json.loads(sent["content"].split("\n", 1)[1])[0]["tool"] == "run_sql"
+
+
+def test_text_parser_ignores_unknown_names_and_broken_json():
+    text = 'Here: {"name": "drop_everything", "arguments": {}} and {"name": "run_sql", "arguments": {"sql": "SEL'
+    assert parse_text_tool_calls(text) == []
+    two = '{"name": "list_tables", "arguments": {}} then {"name": "describe_table", "parameters": {"table": "plants"}}'
+    calls = parse_text_tool_calls(two)
+    assert [c["function"]["name"] for c in calls] == ["list_tables", "describe_table"]
+    assert json.loads(calls[1]["function"]["arguments"]) == {"table": "plants"}
+    # a reply that stops one brace short is still read
+    short = '{"name": "run_sql", "arguments": {"sql": "SELECT 1"}'
+    assert json.loads(parse_text_tool_calls(short)[0]["function"]["arguments"]) == {"sql": "SELECT 1"}
 
 
 def test_plain_text_reply_gets_one_nudge(db):
