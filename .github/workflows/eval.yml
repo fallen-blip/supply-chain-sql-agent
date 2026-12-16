@@ -1,0 +1,60 @@
+name: Eval
+
+# Runs the agent against the question set and the adversarial set with models served
+# by GitHub Models, then commits the results back. Free tier, so the run is paced.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "eval/**"
+      - "configs/**"
+
+permissions:
+  contents: write
+  models: read
+
+concurrency:
+  group: eval
+  cancel-in-progress: false
+
+jobs:
+  eval:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      LLM_BASE_URL: https://models.github.ai/inference
+      LLM_API_KEY: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -e .
+      - run: scagent build-db
+      - name: Run the eval
+        run: scagent eval
+      - name: Rebuild the report from whatever finished
+        if: always()
+        run: scagent report
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eval-results
+          path: results/
+      - name: Commit results
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add results/
+          if git diff --cached --quiet; then
+            echo "No result changes"
+            exit 0
+          fi
+          git commit -m "Update eval results [skip ci]"
+          git pull --rebase origin main
+          git push origin HEAD:main
